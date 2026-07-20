@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chainkeep — Habit Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  /* ---------- Design tokens ---------- */
+  :root{
+    --bg:            #12161c;
+    --surface:       #1a2029;
+    --surface-2:     #212934;
+    --border:        #2b333e;
+    --border-light:  #38424f;
+    --text:          #e9ebee;
+    --text-dim:      #9aa4b1;
+    --text-faint:    #5c6673;
+    --ember:         #e8a33d;
+    --ember-dim:     #7a5a2a;
+    --sage:          #4f9d69;
+    --sage-dim:      #2f5a3d;
+    --danger:        #c15c5c;
+    --danger-dim:    #6b3535;
+    --radius-card:   16px;
+    --radius-ctrl:   9px;
+    --font-display:  'Fraunces', serif;
+    --font-body:     'Inter', sans-serif;
+    --font-mono:     'JetBrains Mono', monospace;
+  }
+
+  *{ box-sizing: border-box; }
+
+  body{
+    margin:0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height:100vh;
+    padding: 40px 20px 80px;
+  }
+
+  .app{
+    max-width: 760px;
+    margin: 0 auto;
+  }
+
+  /* ---------- Header ---------- */
+  .app-header{
+    display:flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .app-header h1{
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 30px;
+    letter-spacing: -0.01em;
+    margin: 0 0 4px;
+    color: var(--text);
+  }
+  .app-header p{
+    margin:0;
+    color: var(--text-dim);
+    font-size: 13.5px;
+  }
+  .today-badge{
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ember);
+    background: rgba(232,163,61,0.1);
+    border: 1px solid var(--ember-dim);
+    padding: 5px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  /* ---------- Overview stats ---------- */
+  .overview{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap:12px;
+    margin-bottom: 28px;
+  }
+  .overview .stat{
+    background: var(--surface);
+    border:1px solid var(--border);
+    border-radius: var(--radius-card);
+    padding: 14px 16px;
+  }
+  .overview .stat .num{
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    display:block;
+    line-height:1.1;
+  }
+  .overview .stat .label{
+    font-size: 11.5px;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-top:4px;
+    display:block;
+  }
+
+  /* ---------- Add habit form ---------- */
+  .add-form{
+    display:flex;
+    gap:10px;
+    margin-bottom: 30px;
+  }
+  .add-form input[type="text"]{
+    flex:1;
+    background: var(--surface);
+    border:1px solid var(--border);
+    color: var(--text);
+    padding: 12px 14px;
+    border-radius: var(--radius-ctrl);
+    font-size: 14.5px;
+    font-family: var(--font-body);
+    outline:none;
+    transition: border-color .15s ease;
+  }
+  .add-form input[type="text"]::placeholder{ color: var(--text-faint); }
+  .add-form input[type="text"]:focus{ border-color: var(--ember); }
+  .add-form button{
+    background: var(--ember);
+    color: #241a08;
+    border:none;
+    padding: 0 20px;
+    border-radius: var(--radius-ctrl);
+    font-weight:600;
+    font-size: 14px;
+    cursor:pointer;
+    transition: filter .15s ease, transform .1s ease;
+    font-family: var(--font-body);
+  }
+  .add-form button:hover{ filter: brightness(1.08); }
+  .add-form button:active{ transform: scale(0.97); }
+
+  /* ---------- Empty state ---------- */
+  .empty-state{
+    text-align:center;
+    padding: 70px 20px;
+    border: 1px dashed var(--border-light);
+    border-radius: var(--radius-card);
+    color: var(--text-dim);
+  }
+  .empty-state .glyph{
+    font-size: 34px;
+    margin-bottom: 14px;
+    opacity: 0.5;
+    font-family: var(--font-display);
+  }
+  .empty-state h3{
+    font-family: var(--font-display);
+    font-weight: 600;
+    color: var(--text);
+    margin: 0 0 6px;
+    font-size: 18px;
+  }
+  .empty-state p{
+    margin:0;
+    font-size: 13.5px;
+    max-width: 320px;
+    margin: 0 auto;
+  }
+
+  /* ---------- Habit list ---------- */
+  #habit-list{
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+  }
+
+  .habit-card{
+    background: var(--surface);
+    border:1px solid var(--border);
+    border-radius: var(--radius-card);
+    padding: 18px 20px;
+  }
+
+  .habit-top{
+    display:flex;
+    align-items:flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .habit-name-wrap{ min-width:0; flex:1; }
+
+  .habit-name{
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 17px;
+    color: var(--text);
+    margin:0;
+    word-break: break-word;
+  }
+
+  .habit-edit-input{
+    background: var(--surface-2);
+    border:1px solid var(--ember-dim);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-family: var(--font-display);
+    font-size: 16px;
+    width: 100%;
+  }
+
+  .habit-actions{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-shrink:0;
+  }
+
+  .icon-btn{
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    font-size: 14px;
+    transition: all .15s ease;
+  }
+  .icon-btn:hover{ border-color: var(--border-light); color: var(--text); }
+  .icon-btn.danger:hover{ border-color: var(--danger); color: var(--danger); }
+
+  .complete-btn{
+    border:1px solid var(--sage-dim);
+    background: transparent;
+    color: var(--sage);
+    padding: 7px 14px;
+    border-radius: var(--radius-ctrl);
+    font-size: 13px;
+    font-weight: 600;
+    cursor:pointer;
+    white-space:nowrap;
+    transition: all .15s ease;
+    font-family: var(--font-body);
+  }
+  .complete-btn:hover{ background: rgba(79,157,105,0.1); }
+  .complete-btn.done{
+    background: var(--sage);
+    border-color: var(--sage);
+    color: #0e1f14;
+  }
+
+  /* ---------- Chain (14-day link visualization) ---------- */
+  .chain-row{
+    display:flex;
+    align-items:center;
+    margin: 16px 0 14px;
+    overflow-x:auto;
+    padding-bottom: 2px;
+  }
+  .chain-link{
+    display:flex;
+    align-items:center;
+    flex-shrink:0;
+  }
+  .chain-link .dot{
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--surface-2);
+    border: 1.5px solid var(--border-light);
+    flex-shrink:0;
+    position:relative;
+  }
+  .chain-link .dot.filled{
+    background: var(--ember);
+    border-color: var(--ember);
+    box-shadow: 0 0 8px rgba(232,163,61,0.45);
+  }
+  .chain-link .dot.today{
+    border-color: var(--text);
+    border-width: 2px;
+  }
+  .chain-link .connector{
+    width: 10px;
+    height: 2px;
+    background: var(--border-light);
+    flex-shrink:0;
+  }
+  .chain-link .connector.filled{
+    background: var(--ember-dim);
+  }
+
+  /* ---------- Habit stats row ---------- */
+  .habit-stats{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+  .habit-stats .stat-item{ text-align:left; }
+  .habit-stats .stat-item .val{
+    font-family: var(--font-mono);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    display:block;
+  }
+  .habit-stats .stat-item .lbl{
+    font-size: 10.5px;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .habit-stats .stat-item.fire .val{ color: var(--ember); }
+
+  /* ---------- Milestone badges ---------- */
+  .milestones{
+    display:flex;
+    gap:6px;
+    flex-wrap:wrap;
+    margin: 12px 0 0;
+  }
+  .milestone-badge{
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(232,163,61,0.12);
+    border: 1px solid var(--ember-dim);
+    color: var(--ember);
+  }
+
+  /* ---------- Weekly overview chart ---------- */
+  .weekly-chart{
+    background: var(--surface);
+    border:1px solid var(--border);
+    border-radius: var(--radius-card);
+    padding: 16px 20px 12px;
+    margin-bottom: 20px;
+  }
+  .weekly-chart h4{
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 14px;
+    margin: 0 0 14px;
+    color: var(--text-dim);
+  }
+  .weekly-bars{
+    display:flex;
+    align-items:flex-end;
+    justify-content: space-between;
+    gap: 8px;
+    height: 90px;
+  }
+  .weekly-bar-col{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    height:100%;
+    justify-content:flex-end;
+    gap:6px;
+  }
+  .weekly-bar-col .bar-track{
+    width: 100%;
+    max-width: 28px;
+    height: 100%;
+    background: var(--surface-2);
+    border-radius: 5px;
+    display:flex;
+    align-items:flex-end;
+    overflow:hidden;
+  }
+  .weekly-bar-col .bar-fill{
+    width:100%;
+    background: var(--ember);
+    border-radius: 5px 5px 0 0;
+    transition: height .25s ease;
+  }
+  .weekly-bar-col .bar-fill.today{ background: var(--sage); }
+  .weekly-bar-col .day-label{
+    font-size: 10.5px;
+    color: var(--text-faint);
+    text-transform: uppercase;
+  }
+
+  @media (max-width: 480px){
+    .overview{ grid-template-columns: 1fr 1fr; }
+    .overview .stat:last-child{ grid-column: span 2; }
+    .app-header{ align-items:flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <div class="app-header">
+    <div>
+      <h1>Chainkeep</h1>
+      <p>Show up today. Don't break the chain.</p>
+    </div>
+    <div class="today-badge" id="today-label"></div>
+  </div>
+
+  <div class="overview" id="overview-stats"></div>
+
+  <div class="weekly-chart" id="weekly-chart" style="display:none;">
+    <h4>This week, across all habits</h4>
+    <div class="weekly-bars" id="weekly-bars"></div>
+  </div>
+
+  <form class="add-form" id="add-form">
+    <input type="text" id="new-habit-input" placeholder="e.g. Read 20 minutes" maxlength="60" autocomplete="off" />
+    <button type="submit">Add habit</button>
+  </form>
+
+  <div id="habit-list"></div>
+  <div class="empty-state" id="empty-state" style="display:none;">
+    <div class="glyph">◌</div>
+    <h3>Start your first chain</h3>
+    <p>Add a habit above and check it off each day. Miss a day and the chain resets — that's the whole game.</p>
+  </div>
+
+</div>
+
+<script>
+/* =====================================================================
+   CHAINKEEP — Habit Tracker
+   Sections below: Storage, Date utils, Streak logic, Rendering, Events
+   ===================================================================== */
+
+const STORAGE_KEY = 'chainkeep_habits_v1';
+const HISTORY_DAYS = 14; // how many days shown in the chain visualization
+
+/* ---------------------------------------------------------------------
+   1. STORAGE
+   Each habit: { id, name, createdAt, completions: { 'YYYY-MM-DD': true } }
+   --------------------------------------------------------------------- */
+
+function loadHabits(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  }catch(e){
+    console.error('Failed to load habits from storage', e);
+    return [];
+  }
+}
+
+function saveHabits(habits){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(habits));
+  }catch(e){
+    console.error('Failed to save habits to storage', e);
+  }
+}
+
+let habits = loadHabits();
+
+/* ---------------------------------------------------------------------
+   2. DATE UTILITIES
+   We work with plain 'YYYY-MM-DD' strings in local time to avoid
+   timezone drift when checking "today".
+   --------------------------------------------------------------------- */
+
+function toDateKey(date){
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function todayKey(){
+  return toDateKey(new Date());
+}
+
+function dateKeyDaysAgo(n){
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return toDateKey(d);
+}
+
+/* ---------------------------------------------------------------------
+   3. STREAK LOGIC
+   --------------------------------------------------------------------- */
+
+// Current streak: consecutive completed days ending today OR yesterday
+// (so the streak doesn't visually die the moment midnight passes,
+// it only breaks once a full day is skipped).
+function getCurrentStreak(habit){
+  const completions = habit.completions || {};
+  let streak = 0;
+  let cursor = new Date();
+
+  // If today isn't done yet, start counting from yesterday so an
+  // in-progress streak still shows correctly before you check in.
+  if(!completions[todayKey()]){
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  while(true){
+    const key = toDateKey(cursor);
+    if(completions[key]){
+      streak++;
+      cursor.setDate(cursor.getDate() - 1);
+    }else{
+      break;
+    }
+  }
+  return streak;
+}
+
+// Longest streak ever, scanning the full completion history.
+function getLongestStreak(habit){
+  const completions = habit.completions || {};
+  const dates = Object.keys(completions).filter(k => completions[k]).sort();
+  if(dates.length === 0) return 0;
+
+  let longest = 1;
+  let current = 1;
+
+  for(let i = 1; i < dates.length; i++){
+    const prev = new Date(dates[i-1]);
+    const curr = new Date(dates[i]);
+    const diffDays = Math.round((curr - prev) / 86400000);
+    if(diffDays === 1){
+      current++;
+      longest = Math.max(longest, current);
+    }else{
+      current = 1;
+    }
+  }
+  return Math.max(longest, getCurrentStreak(habit));
+}
+
+// Completion rate since the habit was created (or last 30 days, whichever is shorter).
+function getCompletionRate(habit){
+  const completions = habit.completions || {};
+  const created = new Date(habit.createdAt);
+  const daysSinceCreated = Math.max(1, Math.round((new Date() - created) / 86400000) + 1);
+  const windowDays = Math.min(30, daysSinceCreated);
+
+  let done = 0;
+  for(let i = 0; i < windowDays; i++){
+    if(completions[dateKeyDaysAgo(i)]) done++;
+  }
+  return Math.round((done / windowDays) * 100);
+}
+
+// Milestones a habit's current streak has reached, e.g. [7, 30] once past 30 days.
+const MILESTONE_THRESHOLDS = [7, 30, 100, 365];
+
+function getMilestones(currentStreak){
+  return MILESTONE_THRESHOLDS.filter(t => currentStreak >= t);
+}
+
+// Total completions per day (across every habit) for the last 7 days.
+// Used to draw the "This week" overview chart.
+function getWeeklyTotals(){
+  const days = [];
+  for(let i = 6; i >= 0; i--){
+    const key = dateKeyDaysAgo(i);
+    const date = new Date();
+    date.setDate(date.getDate() - i);
+    const count = habits.filter(h => h.completions[key]).length;
+    days.push({
+      key,
+      count,
+      isToday: i === 0,
+      label: date.toLocaleDateString('en-US', { weekday: 'narrow' })
+    });
+  }
+  return days;
+}
+
+/* ---------------------------------------------------------------------
+   4. RENDERING
+   --------------------------------------------------------------------- */
+
+function renderTodayLabel(){
+  const el = document.getElementById('today-label');
+  const opts = { weekday:'short', month:'short', day:'numeric' };
+  el.textContent = new Date().toLocaleDateString('en-US', opts);
+}
+
+function renderOverview(){
+  const container = document.getElementById('overview-stats');
+
+  if(habits.length === 0){
+    container.innerHTML = '';
+    return;
+  }
+
+  const totalHabits = habits.length;
+  const doneToday = habits.filter(h => h.completions[todayKey()]).length;
+  const avgStreak = Math.round(
+    habits.reduce((sum, h) => sum + getCurrentStreak(h), 0) / totalHabits
+  );
+
+  container.innerHTML = `
+    <div class="stat">
+      <span class="num">${doneToday}/${totalHabits}</span>
+      <span class="label">Done today</span>
+    </div>
+    <div class="stat">
+      <span class="num">${avgStreak}</span>
+      <span class="label">Avg streak</span>
+    </div>
+    <div class="stat">
+      <span class="num">${totalHabits}</span>
+      <span class="label">Active habits</span>
+    </div>
+  `;
+}
+
+function renderWeeklyChart(){
+  const wrapper = document.getElementById('weekly-chart');
+  const barsContainer = document.getElementById('weekly-bars');
+
+  if(habits.length === 0){
+    wrapper.style.display = 'none';
+    return;
+  }
+  wrapper.style.display = 'block';
+
+  const totals = getWeeklyTotals();
+  const maxPossible = habits.length; // 100% = every habit done that day
+
+  barsContainer.innerHTML = totals.map(day => {
+    const heightPct = maxPossible > 0 ? Math.round((day.count / maxPossible) * 100) : 0;
+    return `
+      <div class="weekly-bar-col">
+        <div class="bar-track">
+          <div class="bar-fill ${day.isToday ? 'today' : ''}" style="height:${heightPct}%" title="${day.count}/${maxPossible} habits done"></div>
+        </div>
+        <span class="day-label">${day.label}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderChain(habit){
+  const completions = habit.completions || {};
+  let html = '';
+
+  for(let i = HISTORY_DAYS - 1; i >= 0; i--){
+    const key = dateKeyDaysAgo(i);
+    const isFilled = !!completions[key];
+    const isToday = i === 0;
+
+    html += `<div class="chain-link">
+      <div class="dot ${isFilled ? 'filled' : ''} ${isToday ? 'today' : ''}" title="${key}"></div>
+      ${i > 0 ? `<div class="connector ${isFilled ? 'filled' : ''}"></div>` : ''}
+    </div>`;
+  }
+  return html;
+}
+
+function renderHabitCard(habit){
+  const isDoneToday = !!habit.completions[todayKey()];
+  const currentStreak = getCurrentStreak(habit);
+  const longestStreak = getLongestStreak(habit);
+  const rate = getCompletionRate(habit);
+
+  const card = document.createElement('div');
+  card.className = 'habit-card';
+  card.dataset.id = habit.id;
+
+  card.innerHTML = `
+    <div class="habit-top">
+      <div class="habit-name-wrap">
+        <h3 class="habit-name" data-role="name">${escapeHtml(habit.name)}</h3>
+      </div>
+      <div class="habit-actions">
+        <button class="icon-btn" data-action="edit" title="Rename habit" aria-label="Rename habit">&#9998;</button>
+        <button class="icon-btn danger" data-action="delete" title="Delete habit" aria-label="Delete habit">&#10005;</button>
+        <button class="complete-btn ${isDoneToday ? 'done' : ''}" data-action="toggle">
+          ${isDoneToday ? 'Done today' : 'Mark done'}
+        </button>
+      </div>
+    </div>
+
+    <div class="chain-row">${renderChain(habit)}</div>
+
+    ${renderMilestones(currentStreak)}
+
+    <div class="habit-stats">
+      <div class="stat-item fire">
+        <span class="val">${currentStreak}</span>
+        <span class="lbl">Current streak</span>
+      </div>
+      <div class="stat-item">
+        <span class="val">${longestStreak}</span>
+        <span class="lbl">Longest streak</span>
+      </div>
+      <div class="stat-item">
+        <span class="val">${rate}%</span>
+        <span class="lbl">Completion (30d)</span>
+      </div>
+    </div>
+  `;
+
+  return card;
+}
+
+function renderMilestones(currentStreak){
+  const reached = getMilestones(currentStreak);
+  if(reached.length === 0) return '';
+
+  const chips = reached.map(t => `<span class="milestone-badge">${t}-day chain</span>`).join('');
+  return `<div class="milestones">${chips}</div>`;
+}
+
+function renderAll(){
+  renderTodayLabel();
+  renderOverview();
+  renderWeeklyChart();
+
+  const list = document.getElementById('habit-list');
+  const emptyState = document.getElementById('empty-state');
+
+  list.innerHTML = '';
+
+  if(habits.length === 0){
+    emptyState.style.display = 'block';
+    return;
+  }
+  emptyState.style.display = 'none';
+
+  // Newest habits at the bottom, keeps focus on established ones up top
+  habits.forEach(habit => {
+    list.appendChild(renderHabitCard(habit));
+  });
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+/* ---------------------------------------------------------------------
+   5. HABIT ACTIONS
+   --------------------------------------------------------------------- */
+
+function addHabit(name){
+  const trimmed = name.trim();
+  if(!trimmed) return;
+
+  habits.push({
+    id: 'h_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+    name: trimmed,
+    createdAt: new Date().toISOString(),
+    completions: {}
+  });
+
+  saveHabits(habits);
+  renderAll();
+}
+
+function deleteHabit(id){
+  habits = habits.filter(h => h.id !== id);
+  saveHabits(habits);
+  renderAll();
+}
+
+function toggleToday(id){
+  const habit = habits.find(h => h.id === id);
+  if(!habit) return;
+
+  const key = todayKey();
+  if(habit.completions[key]){
+    delete habit.completions[key];
+  }else{
+    habit.completions[key] = true;
+  }
+  saveHabits(habits);
+  renderAll();
+}
+
+function renameHabit(id, newName){
+  const trimmed = newName.trim();
+  const habit = habits.find(h => h.id === id);
+  if(!habit || !trimmed) return;
+  habit.name = trimmed;
+  saveHabits(habits);
+  renderAll();
+}
+
+function startEditingName(card, habit){
+  const nameWrap = card.querySelector('.habit-name-wrap');
+  nameWrap.innerHTML = `<input type="text" class="habit-edit-input" value="${escapeHtml(habit.name)}" maxlength="60" />`;
+  const input = nameWrap.querySelector('input');
+  input.focus();
+  input.select();
+
+  function commit(){
+    renameHabit(habit.id, input.value);
+  }
+
+  input.addEventListener('blur', commit);
+  input.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter'){ input.blur(); }
+    if(e.key === 'Escape'){ renderAll(); }
+  });
+}
+
+/* ---------------------------------------------------------------------
+   6. EVENT WIRING
+   --------------------------------------------------------------------- */
+
+document.getElementById('add-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = document.getElementById('new-habit-input');
+  addHabit(input.value);
+  input.value = '';
+  input.focus();
+});
+
+// Event delegation for all habit card buttons (works for dynamically added cards)
+document.getElementById('habit-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action]');
+  if(!btn) return;
+
+  const card = e.target.closest('.habit-card');
+  const id = card.dataset.id;
+  const habit = habits.find(h => h.id === id);
+  const action = btn.dataset.action;
+
+  if(action === 'toggle'){
+    toggleToday(id);
+  }else if(action === 'delete'){
+    if(confirm(`Delete "${habit.name}"? This can't be undone.`)){
+      deleteHabit(id);
+    }
+  }else if(action === 'edit'){
+    startEditingName(card, habit);
+  }
+});
+
+/* ---------------------------------------------------------------------
+   7. INIT
+   --------------------------------------------------------------------- */
+renderAll();
+</script>
+
+</body>
+</html>
